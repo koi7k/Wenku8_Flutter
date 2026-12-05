@@ -731,8 +731,9 @@ class _ReaderToolsState extends State<ReaderTools> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       GlassTextButton(
                         key: const ValueKey('reader-tomato-preset'),

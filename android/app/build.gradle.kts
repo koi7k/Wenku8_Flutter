@@ -56,7 +56,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["wenkuAppLabel"] = "纸间文库"
+        manifestPlaceholders["wenkuAppLabel"] = "轻小说文库"
         testInstrumentationRunner = "org.mewx.wenku8_flutter.SessionFixtureInstrumentation"
         if (catalogProbe) testInstrumentationRunner = "org.mewx.wenku8_flutter.CatalogReadInstrumentation"
         if (sourceProbe) testInstrumentationRunner = "org.mewx.wenku8_flutter.SourceFixtureInstrumentation"

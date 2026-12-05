@@ -299,6 +299,24 @@ class _ReaderToolsState extends State<ReaderTools> {
     widget.onPreviewChanged?.call(active);
   }
 
+  /// 番茄排版：一键写入适合网文阅读的排版与字号行距。
+  void _tomatoPreset() {
+    _preferences(
+      widget.state.readerPreferences.copyWith(
+        indent: true,
+        justify: true,
+        paragraphGap: 10,
+        margin: 20,
+        marginLeft: 20,
+        marginRight: 20,
+        marginTop: 8,
+        marginBottom: 8,
+      ),
+    );
+    widget.onFontSize(18);
+    widget.onLineHeight(1.6);
+  }
+
   Widget _adjustment(Widget child, [Key? key]) {
     final active = _activeAdjustment != null;
     final visible = !active || key == _activeAdjustment;
@@ -713,9 +731,19 @@ class _ReaderToolsState extends State<ReaderTools> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: GlassTextButton(
-                    onPressed: widget.onReset,
-                    child: const AppText('恢复默认排版'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GlassTextButton(
+                        key: const ValueKey('reader-tomato-preset'),
+                        onPressed: _tomatoPreset,
+                        child: const AppText('番茄排版'),
+                      ),
+                      GlassTextButton(
+                        onPressed: widget.onReset,
+                        child: const AppText('恢复默认排版'),
+                      ),
+                    ],
                   ),
                 ),
                 const Divider(height: 24),

@@ -80,12 +80,13 @@ class _LocalImportSettingsPageState extends State<LocalImportSettingsPage> {
   final _sample = TextEditingController(
     text: '【序幕】\n故事从这里开始。\n【第一节 相遇】\n接下来是正文。',
   );
-  bool _custom = false, _numbered = false, _loading = true, _busy = false;
+  bool _custom = false, _numbered = false, _tomato = true, _loading = true, _busy = false;
   String? _error;
   List<String>? _preview;
   LocalImportOptions get _options => LocalImportOptions(
     chapterPattern: _custom ? _pattern.text.trim() : '',
     generateMissingTitles: _numbered,
+    tomatoClean: _tomato,
   );
   @override
   void initState() {
@@ -102,6 +103,7 @@ class _LocalImportSettingsPageState extends State<LocalImportSettingsPage> {
       setState(() {
         _custom = options.customDirectory;
         _numbered = options.generateMissingTitles;
+        _tomato = options.tomatoClean;
         _pattern.text = options.chapterPattern;
       });
     } catch (error) {
@@ -244,6 +246,31 @@ class _LocalImportSettingsPageState extends State<LocalImportSettingsPage> {
                     ? '没有原始标题时，目录显示「第 1 章」等编号。'
                     : '没有原始标题时，目录显示「未命名章节 1」，不把它当成原书标题。',
                 style: const TextStyle(fontSize: 12, height: 1.5),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  const Expanded(
+                    child: AppText(
+                      '番茄排版（导入时自动清洗）',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  AppControls.toggle(
+                    context,
+                    key: const ValueKey('tomato-clean-imports'),
+                    value: _tomato,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() => _tomato = value),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const AppText(
+                '开启后导入 TXT/EPUB 时自动：规范「第X章」标题、去掉段首缩进、清除「加入书签／请收藏／本章完」等广告水印行、压缩多余空行。',
+                style: TextStyle(fontSize: 12, height: 1.5),
               ),
               const SizedBox(height: 24),
               sourceField(context, '试读片段', _sample, lines: 5, readOnly: _busy),

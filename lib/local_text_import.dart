@@ -135,7 +135,8 @@ class LocalTextChapterBuilder {
     } else if (heading &&
         matchesLocalHeading(value, pattern, custom: options.customDirectory)) {
       _flush();
-      _title = tomato ? _tomatoTitle(value) : value;
+      // 仅自动识别的「第X章」标题做规范化；自定义模板（如 【.+】）保持原样。
+      _title = tomato && !options.customDirectory ? _tomatoTitle(value) : value;
       _part = 0;
     } else {
       if (tomato) {

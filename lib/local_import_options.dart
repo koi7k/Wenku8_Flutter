@@ -4,9 +4,11 @@ class LocalImportOptions {
   const LocalImportOptions({
     this.chapterPattern = '',
     this.generateMissingTitles = false,
+    this.tomatoClean = true,
   });
   final String chapterPattern;
   final bool generateMissingTitles;
+  final bool tomatoClean;
   bool get customDirectory => chapterPattern.trim().isNotEmpty;
   RegExp? compile() {
     if (!customDirectory) return null;
@@ -25,6 +27,7 @@ class LocalImportOptions {
   Map<String, Object> toJson() => {
     'chapterPattern': chapterPattern,
     'generateMissingTitles': generateMissingTitles,
+    'tomatoClean': tomatoClean,
   };
   factory LocalImportOptions.fromJson(Map<dynamic, dynamic> value) =>
       LocalImportOptions(
@@ -32,6 +35,7 @@ class LocalImportOptions {
             ? value['chapterPattern'] as String
             : '',
         generateMissingTitles: value['generateMissingTitles'] == true,
+        tomatoClean: value['tomatoClean'] != false,
       );
 }
 

@@ -3,6 +3,34 @@ import 'dart:io';
 import 'catalog.dart';
 import 'local_import_options.dart';
 
+/// 番茄排版：导入时对正文/标题做的清洗，等价于 to_tomato.py / format_tomato.py 的规则。
+const _tomatoAdMarkers = [
+  '加入书签', '最快更新', '请收藏', '手机用户', '请点击下一页',
+  '一秒记住', '天才一秒', '阅读最新', '本站', '本章完', 'PS:',
+  '字数：', '年月日', '最新章节', '求收藏', '求推荐',
+];
+
+String _tomatoTitle(String value) {
+  var t = value.trim();
+  t = t.replaceAll(
+      RegExp(r'[（(]第[零一二三四五六七八九十百千万0-9]+卷[终完]?[）)]'), '');
+  t = t.replaceAll(RegExp(r'[（(]全文[终完][）)]'), '');
+  t = t.replaceFirst(RegExp(r'[（(]完[）)]\s*$'), '');
+  t = t.replaceFirstMapped(
+    RegExp(r'(第[零一二三四五六七八九十百千万两0-9]+[章节回卷幕话話])'),
+    (m) => '${m[1]} ',
+  );
+  return t.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+bool _tomatoAdLine(String value) {
+  final v = value.trim();
+  return v.length < 2 || _tomatoAdMarkers.any(v.contains);
+}
+
+String _tomatoParagraph(String value) =>
+    value.replaceFirst(RegExp(r'^[\u3000 \t]+'), '');
+
 /// Even a book with no newline keeps only a bounded physical-line fragment.
 /// Decoder preserves UTF-8 sequences; fragment boundaries preserve surrogates.
 Stream<({String text, bool heading})> _lines(File file) async* {
@@ -95,20 +123,26 @@ class LocalTextChapterBuilder {
   }
 
   void add(String raw, {bool heading = true}) {
-    final value = raw.trim();
+    var value = raw.trim();
     if (value.isEmpty) return;
+    final tomato = options.tomatoClean;
     if (heading && matchesLocalHeading(value, automaticTextVolume)) {
       _flush();
-      _volume = value;
+      _volume = tomato ? _tomatoTitle(value) : value;
       _volumeId++;
       _title = null;
       _part = 0;
     } else if (heading &&
         matchesLocalHeading(value, pattern, custom: options.customDirectory)) {
       _flush();
-      _title = value;
+      _title = tomato ? _tomatoTitle(value) : value;
       _part = 0;
     } else {
+      if (tomato) {
+        if (_tomatoAdLine(value)) return;
+        value = _tomatoParagraph(value);
+        if (value.isEmpty) return;
+      }
       for (var start = 0; start < value.length;) {
         var end = (start + 4000).clamp(0, value.length);
         if (end < value.length &&

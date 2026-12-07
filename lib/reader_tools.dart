@@ -323,6 +323,12 @@ class _ReaderToolsState extends State<ReaderTools> {
               ),
             const Divider(height: 1),
             ListTile(
+              leading: const Icon(CupertinoIcons.slider_horizontal_3),
+              title: const Text('微调番茄排版'),
+              subtitle: const Text('字号 / 行距 / 段距 / 边距，实时预览'),
+              onTap: () => Navigator.pop(sheetContext, 'tune'),
+            ),
+            ListTile(
               leading: const Icon(CupertinoIcons.folder),
               title: const Text('导入文件夹（读取 /sdcard/排版）'),
               onTap: () => Navigator.pop(sheetContext, 'import_folder'),
@@ -347,6 +353,8 @@ class _ReaderToolsState extends State<ReaderTools> {
       final name = choice.substring('preset:'.length);
       final preset = loaded.firstWhere((e) => e.name == name);
       await _applyPreset(preset);
+    } else if (choice == 'tune') {
+      await _tuneTomato();
     } else if (choice == 'import_folder') {
       await _importFolder();
       _showPresetSheet();
@@ -358,10 +366,186 @@ class _ReaderToolsState extends State<ReaderTools> {
   }
 
   Future<void> _applyPreset(ReaderStylePreset preset) async {
-    _preferences(preset.preferences);
+    // 段距按该预设的字号换算成像素，保证「段距 > 行间空隙」的比例正确。
+    _preferences(preset.preferencesForFont(preset.fontSize));
     widget.onFontSize(preset.fontSize);
     widget.onLineHeight(preset.lineHeight);
     if (mounted) showNovelFeedback(context, '已应用「${preset.name}」排版');
+  }
+
+  /// 番茄排版微调：字号 / 行距 / 段距比值 / 页边距实时预览并可保存为预设。
+  Future<void> _tuneTomato() async {
+    var font = widget.state.fontSize.clamp(15.0, 27.0).toDouble();
+    var line = widget.state.lineHeight.clamp(1.3, 2.2).toDouble();
+    var ratio = (widget.state.readerPreferences.paragraphGap / font)
+        .clamp(0.2, 1.4)
+        .toDouble();
+    var margin = widget.state.readerPreferences.leftMargin
+        .clamp(0.0, 60.0)
+        .toDouble();
+
+    ReaderPreferences build() => widget.state.readerPreferences.copyWith(
+      indent: true,
+      justify: true,
+      paragraphGap: (font * ratio).clamp(0.0, 48.0),
+      margin: margin,
+      marginLeft: margin,
+      marginRight: margin,
+    );
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          void apply(void Function() change) {
+            setSheetState(change);
+            _preferences(build(), persist: false);
+            widget.onFontSize(font);
+            widget.onLineHeight(line);
+          }
+
+          Widget slider(
+            String label,
+            double value,
+            double min,
+            double max,
+            int divisions,
+            String Function(double) format,
+            void Function(double) onChanged,
+          ) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(label, style: const TextStyle(fontSize: 13)),
+                    ),
+                    Text(format(value), style: const TextStyle(fontSize: 12)),
+                  ],
+                ),
+                Slider(
+                  value: value.clamp(min, max).toDouble(),
+                  min: min,
+                  max: max,
+                  divisions: divisions,
+                  onChanged: (v) => apply(() => onChanged(v)),
+                ),
+              ],
+            ),
+          );
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 4, 20, 4),
+                    child: AppText(
+                      '微调番茄排版',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: AppText(
+                      '段距按字号比例计算，改字号后段落呼吸感不会跑掉。',
+                      style: TextStyle(fontSize: 12, height: 1.5),
+                    ),
+                  ),
+                  slider(
+                    '字号',
+                    font,
+                    15,
+                    27,
+                    12,
+                    (v) => '${v.round()} pt',
+                    (v) => font = v,
+                  ),
+                  slider(
+                    '行距',
+                    line,
+                    1.3,
+                    2.2,
+                    18,
+                    (v) => '${v.toStringAsFixed(2)} 倍',
+                    (v) => line = v,
+                  ),
+                  slider(
+                    '段间距',
+                    ratio,
+                    .2,
+                    1.4,
+                    12,
+                    (v) => '${(font * v).round()} px（${v.toStringAsFixed(2)}×字号）',
+                    (v) => ratio = v,
+                  ),
+                  slider(
+                    '页边距',
+                    margin,
+                    0,
+                    60,
+                    20,
+                    (v) => '${v.round()} px',
+                    (v) => margin = v,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            child: const Text('取消'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: GlassTextButton(
+                            key: const ValueKey('save-tomato-preset'),
+                            onPressed: () =>
+                                Navigator.pop(sheetContext, true),
+                            child: const AppText('保存为预设'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (saved != true || !mounted) return;
+    final preset = ReaderStylePreset(
+      '我的番茄排版',
+      build(),
+      fontSize: font,
+      lineHeight: line,
+      paragraphGapRatio: ratio,
+    );
+    _preferences(preset.preferencesForFont(preset.fontSize));
+    widget.onFontSize(preset.fontSize);
+    widget.onLineHeight(preset.lineHeight);
+    final existing = await loadImportedPresets();
+    final merged = <String, ReaderStylePreset>{
+      for (final p in existing) p.name: p,
+      preset.name: preset,
+    };
+    await saveImportedPresets(merged.values.toList());
+    if (mounted) showNovelFeedback(context, '已保存「我的番茄排版」');
   }
 
   Future<void> _exportPreset() async {

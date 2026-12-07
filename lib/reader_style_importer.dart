@@ -70,8 +70,9 @@ String _zipBaseName(String path) =>
 ReaderStylePreset legadoToPreset(Map<String, dynamic> c, [String? fallbackName]) {
   final fontSize = ((c['textSize'] as num?)?.toDouble() ?? 18.0).clamp(15.0, 27.0);
   final lineSpacingExtra = (c['lineSpacingExtra'] as num?)?.toDouble() ?? 0.0;
+  // Legado 的 lineSpacingExtra 是行间额外像素，换算成 App 的 height 倍数。
   final lineHeight =
-      ((fontSize * 1.2 + lineSpacingExtra) / fontSize).clamp(1.3, 2.2);
+      ((fontSize + lineSpacingExtra) / fontSize).clamp(1.3, 2.2);
   final name = (fallbackName != null && fallbackName.isNotEmpty)
       ? fallbackName
       : ((c['name'] as String?)?.isNotEmpty == true
@@ -81,11 +82,14 @@ ReaderStylePreset legadoToPreset(Map<String, dynamic> c, [String? fallbackName])
     (c['bgStr'] as String?) ?? '',
     (c['textColor'] as String?) ?? '',
   );
+  // Legado 的段距同样是像素，转成「相对字号的比值」保存，改字号后不失真。
+  final gapPx = ((c['paragraphSpacing'] as num?)?.toDouble() ?? 12.0)
+      .clamp(0.0, 48.0);
+  final gapRatio = fontSize <= 0 ? .8 : (gapPx / fontSize).clamp(0.0, 1.2);
   final preferences = const ReaderPreferences().copyWith(
     paper: paper,
     indent: (c['paragraphIndent'] as String?)?.isNotEmpty == true,
-    paragraphGap:
-        ((c['paragraphSpacing'] as num?)?.toDouble() ?? 12.0).clamp(0.0, 32.0),
+    paragraphGap: gapPx,
     marginLeft: ((c['paddingLeft'] as num?)?.toDouble() ?? 26.0).clamp(0.0, 80.0),
     marginRight: ((c['paddingRight'] as num?)?.toDouble() ?? 26.0).clamp(0.0, 80.0),
     marginTop: ((c['paddingTop'] as num?)?.toDouble() ?? 8.0).clamp(0.0, 80.0),
@@ -96,6 +100,7 @@ ReaderStylePreset legadoToPreset(Map<String, dynamic> c, [String? fallbackName])
     preferences,
     fontSize: fontSize.toDouble(),
     lineHeight: lineHeight.toDouble(),
+    paragraphGapRatio: gapRatio.toDouble(),
   );
 }
 

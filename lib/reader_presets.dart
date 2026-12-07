@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'reader_preferences.dart';
 
 /// 一份可导入/导出的阅读排版预设：排版字段 + 字体大小 + 行距。
@@ -66,3 +70,30 @@ final List<ReaderStylePreset> builtInReaderPresets = [
     lineHeight: 1.7,
   ),
 ];
+
+const _importedPresetsKey = 'importedReaderPresets';
+
+/// 用户从排版文件夹导入的预设，与内置预设分开持久化。
+Future<List<ReaderStylePreset>> loadImportedPresets() async {
+  final prefs = await SharedPreferences.getInstance();
+  final text = prefs.getString(_importedPresetsKey);
+  if (text == null || text.isEmpty) return const [];
+  try {
+    final list = jsonDecode(text) as List;
+    return [
+      for (final item in list)
+        if (item is Map)
+          ReaderStylePreset.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
+
+Future<void> saveImportedPresets(List<ReaderStylePreset> presets) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(
+    _importedPresetsKey,
+    jsonEncode([for (final p in presets) p.toJson()]),
+  );
+}

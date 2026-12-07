@@ -13,6 +13,7 @@ import 'library_state.dart';
 import 'local_platform.dart';
 import 'reader_preferences.dart';
 import 'reader_presets.dart';
+import 'reader_style_importer.dart';
 import 'font_settings_page.dart';
 import 'glass_choices.dart';
 import 'setting_menu.dart';
@@ -223,6 +224,8 @@ class _ReaderToolsState extends State<ReaderTools> {
   }
 
   Future<void> _showPresetSheet() async {
+    final loaded = [...builtInReaderPresets, ...await loadImportedPresets()];
+    if (!mounted) return;
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -238,7 +241,7 @@ class _ReaderToolsState extends State<ReaderTools> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
             ),
-            for (final preset in builtInReaderPresets)
+            for (final preset in loaded)
               ListTile(
                 leading: const Icon(CupertinoIcons.paintbrush),
                 title: Text(preset.name),
@@ -246,14 +249,19 @@ class _ReaderToolsState extends State<ReaderTools> {
               ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(CupertinoIcons.square_arrow_up),
-              title: const Text('导出排版（复制 JSON）'),
-              onTap: () => Navigator.pop(sheetContext, 'export'),
+              leading: const Icon(CupertinoIcons.folder),
+              title: const Text('导入文件夹（读取 /sdcard/排版）'),
+              onTap: () => Navigator.pop(sheetContext, 'import_folder'),
             ),
             ListTile(
               leading: const Icon(CupertinoIcons.square_arrow_down),
               title: const Text('导入排版（粘贴 JSON）'),
               onTap: () => Navigator.pop(sheetContext, 'import'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.square_arrow_up),
+              title: const Text('导出排版（复制 JSON）'),
+              onTap: () => Navigator.pop(sheetContext, 'export'),
             ),
             const SizedBox(height: 8),
           ],
@@ -263,8 +271,11 @@ class _ReaderToolsState extends State<ReaderTools> {
     if (choice == null || !mounted) return;
     if (choice.startsWith('preset:')) {
       final name = choice.substring('preset:'.length);
-      final preset = builtInReaderPresets.firstWhere((e) => e.name == name);
+      final preset = loaded.firstWhere((e) => e.name == name);
       await _applyPreset(preset);
+    } else if (choice == 'import_folder') {
+      await _importFolder();
+      _showPresetSheet();
     } else if (choice == 'export') {
       await _exportPreset();
     } else if (choice == 'import') {
@@ -327,6 +338,33 @@ class _ReaderToolsState extends State<ReaderTools> {
     } catch (_) {
       if (mounted) {
         showNovelFeedback(context, '排版 JSON 格式不正确，请检查后重试');
+      }
+    }
+  }
+
+  Future<void> _importFolder() async {
+    showNovelFeedback(context, '正在扫描并导入排版方案…');
+    try {
+      final imported = await importLayoutFolder();
+      if (!mounted) return;
+      if (imported.isEmpty) {
+        showNovelFeedback(context, '未在 /sdcard/排版 找到排版方案（.zip）');
+        return;
+      }
+      final existing = await loadImportedPresets();
+      final merged = <String, ReaderStylePreset>{
+        for (final p in existing) p.name: p,
+      };
+      for (final p in imported) {
+        merged[p.name] = p;
+      }
+      await saveImportedPresets(merged.values.toList());
+      if (mounted) {
+        showNovelFeedback(context, '已导入 ${merged.length} 个排版方案');
+      }
+    } catch (_) {
+      if (mounted) {
+        showNovelFeedback(context, '导入失败：请确认已授予存储权限');
       }
     }
   }

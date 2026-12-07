@@ -56,7 +56,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["wenkuAppLabel"] = "纸间文库"
+        manifestPlaceholders["wenkuAppLabel"] = "轻小说文库"
         testInstrumentationRunner = "org.mewx.wenku8_flutter.SessionFixtureInstrumentation"
         if (catalogProbe) testInstrumentationRunner = "org.mewx.wenku8_flutter.CatalogReadInstrumentation"
         if (sourceProbe) testInstrumentationRunner = "org.mewx.wenku8_flutter.SourceFixtureInstrumentation"
@@ -101,7 +101,7 @@ android {
             if (readerWindowProbe) proguardFile(file("reader-window-probe.pro"))
             if (readerPreview) {
                 applicationIdSuffix = if (sourcePreview) ".source_preview" else ".reader_preview"
-                manifestPlaceholders["wenkuAppLabel"] = if (sourcePreview) "纸间文库 · 书源预览" else "纸间文库 · 阅读预览"
+                manifestPlaceholders["wenkuAppLabel"] = if (sourcePreview) "轻小说文库 · 书源预览" else "轻小说文库 · 阅读预览"
             }
             // Local previews remain install-compatible. Public distributions
             // use an owner's untracked key.properties, never an embedded key.

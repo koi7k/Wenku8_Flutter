@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -12,6 +13,8 @@ import 'book_documents.dart';
 import 'library_state.dart';
 import 'local_platform.dart';
 import 'reader_preferences.dart';
+import 'reader_presets.dart';
+import 'reader_style_importer.dart';
 import 'reader_background.dart';
 import 'font_settings_page.dart';
 import 'glass_choices.dart';
@@ -290,6 +293,153 @@ class _ReaderToolsState extends State<ReaderTools> {
           if (mounted) showNovelFeedback(context, '阅读偏好保存失败，请重试');
         }),
       );
+    }
+  }
+
+  Future<void> _showPresetSheet() async {
+    final loaded = [...builtInReaderPresets, ...await loadImportedPresets()];
+    if (!mounted) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: AppText(
+                '排版预设',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final preset in loaded)
+              ListTile(
+                leading: const Icon(CupertinoIcons.paintbrush),
+                title: Text(preset.name),
+                onTap: () =>
+                    Navigator.pop(sheetContext, 'preset:${preset.name}'),
+              ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(CupertinoIcons.folder),
+              title: const Text('导入文件夹（读取 /sdcard/排版）'),
+              onTap: () => Navigator.pop(sheetContext, 'import_folder'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.square_arrow_down),
+              title: const Text('导入排版（粘贴 JSON）'),
+              onTap: () => Navigator.pop(sheetContext, 'import'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.square_arrow_up),
+              title: const Text('导出排版（复制 JSON）'),
+              onTap: () => Navigator.pop(sheetContext, 'export'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.startsWith('preset:')) {
+      final name = choice.substring('preset:'.length);
+      final preset = loaded.firstWhere((e) => e.name == name);
+      await _applyPreset(preset);
+    } else if (choice == 'import_folder') {
+      await _importFolder();
+      _showPresetSheet();
+    } else if (choice == 'export') {
+      await _exportPreset();
+    } else if (choice == 'import') {
+      await _importPreset();
+    }
+  }
+
+  Future<void> _applyPreset(ReaderStylePreset preset) async {
+    _preferences(preset.preferences);
+    widget.onFontSize(preset.fontSize);
+    widget.onLineHeight(preset.lineHeight);
+    if (mounted) showNovelFeedback(context, '已应用「${preset.name}」排版');
+  }
+
+  Future<void> _exportPreset() async {
+    final source = {
+      'name': '我的排版',
+      'fontSize': widget.state.fontSize,
+      'lineHeight': widget.state.lineHeight,
+      'preferences': widget.state.readerPreferences.toJson(),
+    };
+    await Clipboard.setData(ClipboardData(text: jsonEncode(source)));
+    if (mounted) showNovelFeedback(context, '排版 JSON 已复制，可粘贴保存或分享');
+  }
+
+  Future<void> _importPreset() async {
+    final controller = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('导入排版'),
+        content: TextField(
+          controller: controller,
+          maxLines: 8,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '粘贴排版 JSON',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (text == null || text.trim().isEmpty) return;
+    try {
+      final preset = ReaderStylePreset.fromJson(
+        jsonDecode(text) as Map<String, dynamic>,
+      );
+      await _applyPreset(preset);
+    } catch (_) {
+      if (mounted) {
+        showNovelFeedback(context, '排版 JSON 格式不正确，请检查后重试');
+      }
+    }
+  }
+
+  Future<void> _importFolder() async {
+    showNovelFeedback(context, '正在扫描并导入排版方案…');
+    try {
+      final imported = await importLayoutFolder();
+      if (!mounted) return;
+      if (imported.isEmpty) {
+        showNovelFeedback(context, '未在 /sdcard/排版 找到排版方案（.zip）');
+        return;
+      }
+      final existing = await loadImportedPresets();
+      final merged = <String, ReaderStylePreset>{
+        for (final p in existing) p.name: p,
+      };
+      for (final p in imported) {
+        merged[p.name] = p;
+      }
+      await saveImportedPresets(merged.values.toList());
+      if (mounted) {
+        showNovelFeedback(context, '已导入 ${merged.length} 个排版方案');
+      }
+    } catch (_) {
+      if (mounted) {
+        showNovelFeedback(context, '导入失败：请确认已授予存储权限');
+      }
     }
   }
 
@@ -713,9 +863,20 @@ class _ReaderToolsState extends State<ReaderTools> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: GlassTextButton(
-                    onPressed: widget.onReset,
-                    child: const AppText('恢复默认排版'),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      GlassTextButton(
+                        key: const ValueKey('reader-style-presets'),
+                        onPressed: _showPresetSheet,
+                        child: const AppText('排版预设'),
+                      ),
+                      GlassTextButton(
+                        onPressed: widget.onReset,
+                        child: const AppText('恢复默认排版'),
+                      ),
+                    ],
                   ),
                 ),
                 const Divider(height: 24),

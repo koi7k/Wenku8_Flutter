@@ -87,6 +87,7 @@ import 'legacy_transport.dart';
 import 'sources/source_repository.dart';
 import 'sources/source_pages.dart';
 import 'sources/source_link_page.dart';
+import 'source_import_page.dart';
 import 'review_pages.dart';
 
 export 'app_ui.dart' show sectionHeader;
@@ -205,14 +206,11 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     if (widget.repository case final OfflineNovelRepository offline) {
       unawaited(offline.loadCache().catchError((Object _) {}));
     }
-    final discover = DiscoverPage(
-      books: const [],
-      feed: _catalog,
-      state: widget.state,
-      repository: widget.repository,
+    final sourcesPage = SourceImportPage(
       showHeader: false,
-      onSearch: _openSearch,
-      scrollController: _discoveryScroll,
+      onOpenSources: _openSources,
+      onOpenWenku: _openWenku,
+      onOpenLocal: _openLocal,
     );
     final shelf = ShelfPage(
       books: const [],
@@ -251,7 +249,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
             ),
           );
     _headers = [
-      discover.buildHeader,
+      sourcesPage.buildHeader,
       shelf.buildHeader,
       localPage?.buildHeader ??
           (_) => const ArchiveMasthead(title: '本地', code: '03 / LOCAL ARCHIVE'),
@@ -259,7 +257,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     ];
     _pageWidgets =
         [
-              discover,
+              sourcesPage,
               shelf,
               localPage ?? const Center(child: AppText('当前演示数据源未启用本地书库')),
               settings,
@@ -347,6 +345,39 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
 
   bool get _reduceMotion =>
       widget.state.reduceMotion || MediaQuery.disableAnimationsOf(context);
+
+  void _openSources() {
+    final repo = sourceRepositoryOf(widget.repository);
+    if (repo == null) return;
+    unawaited(
+      openSourceManager(
+        context,
+        repo,
+        library: widget.state,
+        reduceMotion: widget.state.reduceMotion,
+      ),
+    );
+  }
+
+  void _openWenku() {
+    _ensureCatalog();
+    unawaited(
+      pushNovelPage<void>(
+        context,
+        DiscoverPage(
+          books: const [],
+          feed: _catalog,
+          state: widget.state,
+          repository: widget.repository,
+          showHeader: true,
+          onSearch: _openSearch,
+        ),
+        reduceMotion: widget.state.reduceMotion,
+      ),
+    );
+  }
+
+  void _openLocal() => _selectTab(2);
 
   void _openSearch() {
     _searchFocus.canRequestFocus = true;

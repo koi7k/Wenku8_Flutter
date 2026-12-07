@@ -6,8 +6,8 @@ import 'feature_pages.dart';
 
 /// 「书源」页：这个小说框架的入口枢纽。
 /// 内置轻小说文库在线源，并可导入/新建自己的书源；本地书库在「本地」页。
-class SourceImportPage extends StatelessWidget {
-  const SourceImportPage({
+class SourceHomePage extends StatelessWidget {
+  const SourceHomePage({
     super.key,
     required this.onOpenSources,
     required this.onOpenWenku,

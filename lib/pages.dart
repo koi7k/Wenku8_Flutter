@@ -206,7 +206,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     if (widget.repository case final OfflineNovelRepository offline) {
       unawaited(offline.loadCache().catchError((Object _) {}));
     }
-    final sourcesPage = SourceImportPage(
+    final sourcesPage = SourceHomePage(
       showHeader: false,
       onOpenSources: _openSources,
       onOpenWenku: _openWenku,

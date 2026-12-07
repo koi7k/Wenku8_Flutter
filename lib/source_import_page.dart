@@ -4,18 +4,16 @@ import 'package:flutter/material.dart';
 import 'app_ui.dart';
 import 'feature_pages.dart';
 
-/// 「书源」页：这个小说框架的入口枢纽。
-/// 内置轻小说文库在线源，并可导入/新建自己的书源；本地书库在「本地」页。
+/// 「书源」页：管理这个小说框架的书源。
+/// 底部「本地」页负责本地书籍导入。
 class SourceHomePage extends StatelessWidget {
   const SourceHomePage({
     super.key,
     required this.onOpenSources,
-    required this.onOpenWenku,
-    required this.onOpenLocal,
     this.showHeader = true,
   });
 
-  final VoidCallback onOpenSources, onOpenWenku, onOpenLocal;
+  final VoidCallback onOpenSources;
   final bool showHeader;
 
   Widget buildHeader(BuildContext context) => const Align(
@@ -38,7 +36,7 @@ class SourceHomePage extends StatelessWidget {
           ),
           children: [
             const AppText(
-              '无需登录注册。选择书源即可浏览与阅读：内置轻小说文库源，支持导入/新建自己的书源，本地书库可导入 TXT / EPUB 与网盘书籍。',
+              '无需登录注册。导入或新建自己的书源，即可搜索与阅读任意支持的小说站点。',
               style: TextStyle(fontSize: 13, height: 1.6),
             ),
             const SizedBox(height: 20),
@@ -48,22 +46,6 @@ class SourceHomePage extends StatelessWidget {
               subtitle: '导入、新建、编辑自定义书源',
               icon: CupertinoIcons.square_stack,
               onTap: onOpenSources,
-            ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('source-wenku'),
-              title: '浏览书库',
-              subtitle: '阅读已启用书源的内容 · 内置轻小说文库',
-              icon: CupertinoIcons.globe,
-              onTap: onOpenWenku,
-            ),
-            const SizedBox(height: 14),
-            FeatureEntry(
-              key: const ValueKey('source-local'),
-              title: '本地书库',
-              subtitle: '导入 TXT / EPUB，或从网盘、NAS 导入书籍',
-              icon: CupertinoIcons.folder,
-              onTap: onOpenLocal,
             ),
           ],
         ),

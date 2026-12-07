@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import 'app_interactions.dart';
 import 'app_ui.dart';
+import 'app_branding.dart';
 import 'bookmark_library_page.dart';
 import 'catalog.dart';
 import 'feature_pages.dart';
@@ -32,7 +33,6 @@ class MyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final updates = AppUpdatesScope.maybeOf(context);
     return GlassHeaderLayout(
       showHeader: showHeader,
       header: buildHeader(context),
@@ -112,12 +112,36 @@ class MyPage extends StatelessWidget {
               FeatureEntry(
                 key: const ValueKey('my-about'),
                 title: '关于',
-                subtitle:
-                    '版本 ${updates?.installed?.version ?? currentAppVersion}${updates?.available == true ? ' · 有新版本' : ''}',
+                subtitle: '版本 $currentAppVersion',
                 icon: CupertinoIcons.info_circle,
                 onTap: () => pushNovelPage<void>(
                   context,
-                  AppUpdatePage(updates: updates),
+                  ArchiveFeaturePage(
+                    title: '关于',
+                    code: 'ABOUT',
+                    child: ListView(
+                      padding: featurePadding(context),
+                      children: const [
+                        AppText(
+                          appName,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: 12),
+                        AppText(
+                          '版本 $currentAppVersion',
+                          style: TextStyle(fontSize: 14),
+                        ),
+                        SizedBox(height: 20),
+                        AppText(
+                          '本地优先的小说阅读器：支持自定义书源、本地导入与排版预设。全部数据保存在本机，无需登录注册。',
+                          style: TextStyle(fontSize: 13, height: 1.7),
+                        ),
+                      ],
+                    ),
+                  ),
                   reduceMotion: state.reduceMotion,
                 ),
               ),

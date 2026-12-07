@@ -99,9 +99,8 @@ Future<void> main() async {
       repository: repository,
       listening: listening,
       network: network,
-      updates: defaultTargetPlatform == TargetPlatform.android
-          ? AppUpdates(preferences: await SharedPreferences.getInstance())
-          : null,
+      // 不启用应用内更新：不检查、不提示、不下载新版本。
+      updates: null,
     ),
   );
   if (listening != null) {

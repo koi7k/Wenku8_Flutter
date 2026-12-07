@@ -56,9 +56,8 @@ Future<void> main() async {
       WidgetsBinding.instance.platformDispatcher.platformBrightness,
   };
   SystemChrome.setSystemUIOverlayStyle(novelSystemUiStyle(brightness));
-  final account = defaultTargetPlatform == TargetPlatform.android
-      ? WenkuAccount()
-      : null;
+  // 去除登录注册账号系统：不再创建文库账号，云书架与出版分类一并停用。
+  const WenkuAccount? account = null;
   final remote = LegacyWenkuRepository(
     publicationRequest: account?.readPublication,
     publicationSessionKey: account == null
@@ -80,20 +79,8 @@ Future<void> main() async {
   if (repository is OfflineNovelRepository && repository.local != null) {
     await reconcileLocalSeries(repository.local!, state);
   }
-  final features = account != null
-      ? WenkuFeatures(
-          account: account,
-          // The authenticated novellist response already contains book metadata.
-          // Reuse its adapter, pagination and the existing account session.
-          publications: remote,
-          shelfSync: WenkuShelfSync(
-            account: account,
-            library: state,
-            preferences: await SharedPreferences.getInstance(),
-            network: network,
-          )..start(),
-        )
-      : null;
+  // 去除登录注册账号系统：不装配账号特性与云书架同步。
+  const WenkuFeatures? features = null;
   final customSpeech = defaultTargetPlatform == TargetPlatform.android
       ? CustomSpeechSettings()
       : null;
@@ -127,7 +114,7 @@ Future<void> main() async {
     // frame. A service-created engine also gets a handler, with no auto-play.
     unawaited(prepareListeningService(listening).catchError((Object _) {}));
   }
-  if (features != null) unawaited(features.account.initialize());
+  // 账号系统已移除，无需初始化。
 }
 
 class NovelApp extends StatefulWidget {

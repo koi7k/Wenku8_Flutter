@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -11,6 +12,7 @@ import 'catalog.dart';
 import 'library_state.dart';
 import 'local_platform.dart';
 import 'reader_preferences.dart';
+import 'reader_presets.dart';
 import 'font_settings_page.dart';
 import 'glass_choices.dart';
 import 'setting_menu.dart';
@@ -217,6 +219,115 @@ class _ReaderToolsState extends State<ReaderTools> {
           if (mounted) showNovelFeedback(context, '阅读偏好保存失败，请重试');
         }),
       );
+    }
+  }
+
+  Future<void> _showPresetSheet() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: AppText(
+                '排版预设',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final preset in builtInReaderPresets)
+              ListTile(
+                leading: const Icon(CupertinoIcons.paintbrush),
+                title: Text(preset.name),
+                onTap: () => Navigator.pop(sheetContext, 'preset:${preset.name}'),
+              ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(CupertinoIcons.square_arrow_up),
+              title: const Text('导出排版（复制 JSON）'),
+              onTap: () => Navigator.pop(sheetContext, 'export'),
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.square_arrow_down),
+              title: const Text('导入排版（粘贴 JSON）'),
+              onTap: () => Navigator.pop(sheetContext, 'import'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.startsWith('preset:')) {
+      final name = choice.substring('preset:'.length);
+      final preset = builtInReaderPresets.firstWhere((e) => e.name == name);
+      await _applyPreset(preset);
+    } else if (choice == 'export') {
+      await _exportPreset();
+    } else if (choice == 'import') {
+      await _importPreset();
+    }
+  }
+
+  Future<void> _applyPreset(ReaderStylePreset preset) async {
+    _preferences(preset.preferences);
+    widget.onFontSize(preset.fontSize);
+    widget.onLineHeight(preset.lineHeight);
+    if (mounted) showNovelFeedback(context, '已应用「${preset.name}」排版');
+  }
+
+  Future<void> _exportPreset() async {
+    final source = {
+      'name': '我的排版',
+      'fontSize': widget.state.fontSize,
+      'lineHeight': widget.state.lineHeight,
+      'preferences': widget.state.readerPreferences.toJson(),
+    };
+    await Clipboard.setData(ClipboardData(text: jsonEncode(source)));
+    if (mounted) showNovelFeedback(context, '排版 JSON 已复制，可粘贴保存或分享');
+  }
+
+  Future<void> _importPreset() async {
+    final controller = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('导入排版'),
+        content: TextField(
+          controller: controller,
+          maxLines: 8,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '粘贴排版 JSON',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (text == null || text.trim().isEmpty) return;
+    try {
+      final preset = ReaderStylePreset.fromJson(
+        jsonDecode(text) as Map<String, dynamic>,
+      );
+      await _applyPreset(preset);
+    } catch (_) {
+      if (mounted) {
+        showNovelFeedback(context, '排版 JSON 格式不正确，请检查后重试');
+      }
     }
   }
 
@@ -576,9 +687,20 @@ class _ReaderToolsState extends State<ReaderTools> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: GlassTextButton(
-                    onPressed: widget.onReset,
-                    child: const AppText('恢复默认排版'),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      GlassTextButton(
+                        key: const ValueKey('reader-style-presets'),
+                        onPressed: _showPresetSheet,
+                        child: const AppText('排版预设'),
+                      ),
+                      GlassTextButton(
+                        onPressed: widget.onReset,
+                        child: const AppText('恢复默认排版'),
+                      ),
+                    ],
                   ),
                 ),
                 const Divider(height: 24),
